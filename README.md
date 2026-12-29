@@ -2,7 +2,7 @@
 
 A static, five-page site for writing better AI prompts, in English, Polish, and Swedish:
 
-- **Prompt creator** (`/`): turns a task description, task type, answer format, and optional source material into a complete prompt.
+- **Prompt creator** (`/`): turns a task description, task type, answer format, answer language and length, and optional source material into a complete prompt.
 - **Humanize** (`/humanize/`): turns readers, original text, and an optional voice sample into an editing brief in English, Polish, Portuguese, or Swedish.
 - **Claude.md** (`/claude/`): a concise, coding-focused CLAUDE.md to preview, copy, or download.
 - **Claude outputs** (`/claude-outputs/`): a short guide to Claude Code output styles, and when CLAUDE.md fits better.
@@ -84,11 +84,15 @@ sips -s format jpeg -s formatOptions 86 social-preview.png --out assets/social-p
 
 ## Behavior
 
-**Prompt creator.** The creator is the first section below the menu. Prompts include the visitor's task, task-specific guidance, an answer format, and any source material, with no editing placeholders. Source material is included exactly as entered. Comparison mode requires two different subjects, a decision goal, and criteria before copying. Missing-detail links focus the relevant field. Summaries and checklists are available alongside the existing task and format options. Choosing a task sets a suitable answer format until the visitor picks a format explicitly.
+**Prompt creator.** The creator is the first section below the menu. Prompts include the visitor's task, task-specific guidance, an answer format, and any source material, with no editing placeholders. Source material is included exactly as entered. Comparison mode requires two different subjects, a decision goal, and criteria before copying. Missing-detail links focus the relevant field. Summaries and checklists are available alongside the existing task and format options. Choosing a task sets a suitable answer format until the visitor picks a format explicitly, and shows a short hint about what to include. The status line reports only what the form can check, so a document can still be attached later in the AI tool.
+
+**Checklists.** The checklist wording follows the task. `answerShape` in `prompt.js` picks it, and the text tables hold it. A summary lists only actions its source states. Website reviews, code reviews, troubleshooting, and research each have their own checklist. Every other task gets a neutral one that allows recommendations. Outside summaries, the prompt asks the AI to label its own fixes and recommendations, so they are not credited to a source.
+
+**Answer language and length.** The answer language is the interface language unless the visitor picks English, Polish, or Swedish. The whole prompt is written in that language and asks for the answer in it, unless the task says otherwise. Hints, messages, and validation stay in the interface language, and nothing the visitor typed is translated or changed. Length is Balanced by default, which adds no instruction. Short and Detailed add one line. For a summary, Detailed draws only on the source; for website or slide text, it keeps rationale and labels out of the text. For code and HTML formats, that line keeps the detail inside the code or file instead of asking for text around it. Humanize keeps its own language menu.
 
 **Humanize.** The brief starts in the page's language (English on English pages, Polish on Polish pages, Swedish on Swedish pages); the visitor can pick another. Readers and original text are required before copying. The voice sample is optional; when it is empty, its section is left out. The original text is inserted exactly as entered, as the last section of the brief.
 
-**Drafts.** Creator and Humanize inputs are saved to `sessionStorage` as the visitor types, including task type, format, comparison fields, and the explicit-format flag. They survive navigation and reload in the same tab and are discarded when the tab closes. **Clear draft** resets the form and removes the stored draft. If storage is blocked, the forms still work and the page says drafts are not kept. `localStorage` holds only the Motion setting, the screensaver on/off setting, and a language chosen in the switcher.
+**Drafts.** Creator and Humanize inputs are saved to `sessionStorage` as the visitor types, including task type, format, answer language, answer length, comparison fields, and the explicit-format flag. Drafts saved before a setting existed, and saved values that no longer match an option, use the default. They survive navigation and reload in the same tab and are discarded when the tab closes. **Clear draft** resets the form and removes the stored draft. If storage is blocked, the forms still work and the page says drafts are not kept. `localStorage` holds only the Motion setting, the screensaver on/off setting, and a language chosen in the switcher.
 
 **Languages.** English pages are at the site root; Polish and Swedish pages use the same paths under `/pl/` and `/sv/`. Each page sets `<html lang>` and links its other versions with `hreflang`. When a visitor arrives from outside the site, a script in `<head>` picks the language before the page is drawn: first a language saved from the switcher, then the first supported language in the browser's preferences (`pl-PL` counts as `pl`, `sv-SE` as `sv`, `en-GB` as `en`), then English. Location and IP address are not used. A detected language is never saved, so a later change in browser settings takes effect. Links inside the site keep the current language, so switching also works when storage is unavailable. The switcher (English, Polski, Svenska) is a labelled list of links; the current language is marked with `aria-current`. Choosing one saves it in `localStorage` under `site-language`. The offline copy uses the same order and switches with `?lang=`.
 
@@ -100,9 +104,12 @@ sips -s format jpeg -s formatOptions 86 social-preview.png --out assets/social-p
 
 `scripts/check.mjs` covers:
 
-- 96 task/format combinations, comparison validation, and exact source preservation;
+- every task with every answer format, in each interface and answer language. The lists come from the text tables and are compared with the menus on the pages, so new tasks and formats are covered automatically;
+- required and prohibited checklist instructions for each task, in three languages;
+- answer length, comparison validation, and exact preservation of the task, source, and comparison details;
 - 36 Humanize combinations, including multi-line, quoted, and HTML-like text;
-- draft restore, reset, and blocked or corrupt storage;
+- draft restore, reset, older drafts, invalid saved values, and blocked or corrupt storage;
+- task hints, heading order, named controls and regions, and the privacy note beside Copy;
 - versioned module imports, a scan for network calls, social metadata, and the Evidence rows;
 - the five-item menu on every page;
 - language detection, preference order, saved and blocked storage, the redirect script, the switcher on all 15 pages, matching Polish and Swedish markup, and translated prompts and messages.

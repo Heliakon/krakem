@@ -5,6 +5,7 @@
   </div>
 </section>
 <section class="wrap section-pad" id="output-styles">
+  <h2 class="visually-hidden">Choose a style</h2>
   <dl class="setup-options style-list">
     <div><dt>Concise</dt><dd><strong>When answers are too long.</strong> Leads with the result and leaves out preamble, narration, and recaps. Errors, warnings, and anything you ask about stay in full.</dd></div>
     <div><dt>Explanatory</dt><dd><strong>When you want the why.</strong> Adds short <em>Insight</em> notes on the choices Claude made. Good for learning a codebase.</dd></div>
@@ -17,9 +18,9 @@
     <li><span aria-hidden="true">2</span><div><h3>Desktop app</h3><p>Add <code>"outputStyle": "Explanatory"</code> to <code>.claude/settings.local.json</code>, or to <code>~/.claude/settings.json</code> for all projects. The name is case-sensitive there.</p></div></li>
     <li><span aria-hidden="true">3</span><div><h3>Use it</h3><p>The style applies from your next message. Choose <code>default</code> to go back.</p></div></li>
   </ol>
-  <h3 class="subsection-title">Make your own</h3>
+  <h2 class="subsection-title">Make your own</h2>
   <p class="setup-note">Save a Markdown file in <code>~/.claude/output-styles/</code> for all your projects, or in <code>.claude/output-styles/</code> for one project. The file name becomes the style name. You can ask Claude Code to write the file; review it before you use it. Restart Claude Code after you create or edit a style.</p>
-  <details class="setup-details" id="style-example"><summary>Example: a balanced style</summary><div><div class="snippet"><div class="prompt-toolbar"><span class="eyebrow">clear.md</span><button class="copy-button" type="button" data-copy="clear-style">Copy style ⧉</button></div><pre id="clear-style" tabindex="0" aria-label="Example output style file">---
+  <details class="setup-details" id="style-example"><summary>Example: a balanced style</summary><div><div class="snippet"><div class="prompt-toolbar"><span class="eyebrow">clear.md</span><button class="copy-button" type="button" data-copy="clear-style"><span>Copy style <span aria-hidden="true">⧉</span></span></button></div><pre id="clear-style" tabindex="0" role="region" aria-label="Example output style file">---
 description: Answer first, with as much detail as the task needs
 keep-coding-instructions: true
 ---
@@ -33,7 +34,7 @@ Match the length to the question.
 - Use numbered steps when I need to do something.
 - Keep code, commands, file names, numbers, and warnings exact.
 - Say what you did not do or could not check.</pre></div><p>Save it as <code>~/.claude/output-styles/clear.md</code>, restart Claude Code, then run <code>/output-style clear</code>. Keep <code>keep-coding-instructions: true</code> if Claude still writes code for you. Without it, a custom style leaves out Claude Code’s built-in software engineering instructions on the full system prompt. The shorter system prompt does not include them, so there the setting has no effect.</p></div></details>
-  <h3 class="subsection-title">CLAUDE.md or an output style?</h3>
+  <h2 class="subsection-title">CLAUDE.md or an output style?</h2>
   <dl class="setup-options">
     <div><dt>CLAUDE.md</dt><dd>How Claude should work on your code: scope, simplicity, tests, and clear writing. It stays loaded whichever style you pick, and a project file can be shared with your team.</dd></div>
     <div><dt>Output style</dt><dd>How every reply reads: length, tone, format, or a different role, such as a writing assistant. You switch it with one command.</dd></div>

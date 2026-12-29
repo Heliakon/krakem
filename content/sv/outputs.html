@@ -5,6 +5,7 @@
   </div>
 </section>
 <section class="wrap section-pad" id="output-styles">
+  <h2 class="visually-hidden">Välj en stil</h2>
   <dl class="setup-options style-list">
     <div><dt>Concise</dt><dd><strong>När svaren är för långa.</strong> Börjar med resultatet och hoppar över inledningar, löpande kommentarer och sammanfattningar. Fel, varningar och allt du frågar om visas i sin helhet.</dd></div>
     <div><dt>Explanatory</dt><dd><strong>När du vill veta varför.</strong> Lägger till korta <em>Insight</em>-anteckningar om valen Claude gjorde. Bra när du lär dig en kodbas.</dd></div>
@@ -17,9 +18,9 @@
     <li><span aria-hidden="true">2</span><div><h3>Skrivbordsappen</h3><p>Lägg till <code>"outputStyle": "Explanatory"</code> i <code>.claude/settings.local.json</code>, eller i <code>~/.claude/settings.json</code> för alla projekt. Där är namnet skiftlägeskänsligt.</p></div></li>
     <li><span aria-hidden="true">3</span><div><h3>Använd den</h3><p>Stilen gäller från ditt nästa meddelande. Välj <code>default</code> för att gå tillbaka.</p></div></li>
   </ol>
-  <h3 class="subsection-title">Skapa en egen</h3>
+  <h2 class="subsection-title">Skapa en egen</h2>
   <p class="setup-note">Spara en Markdown-fil i <code>~/.claude/output-styles/</code> för alla dina projekt, eller i <code>.claude/output-styles/</code> för ett enskilt projekt. Filnamnet blir stilens namn. Du kan be Claude Code skriva filen; granska den innan du använder den. Starta om Claude Code när du har skapat eller ändrat en stil.</p>
-  <details class="setup-details" id="style-example"><summary>Exempel: en balanserad stil</summary><div><div class="snippet"><div class="prompt-toolbar"><span class="eyebrow">clear.md</span><button class="copy-button" type="button" data-copy="clear-style">Kopiera stilen ⧉</button></div><pre id="clear-style" tabindex="0" aria-label="Exempelfil för en svarsstil">---
+  <details class="setup-details" id="style-example"><summary>Exempel: en balanserad stil</summary><div><div class="snippet"><div class="prompt-toolbar"><span class="eyebrow">clear.md</span><button class="copy-button" type="button" data-copy="clear-style"><span>Kopiera stilen <span aria-hidden="true">⧉</span></span></button></div><pre id="clear-style" tabindex="0" role="region" aria-label="Exempelfil för en svarsstil">---
 description: Svaret först, med så mycket detaljer som uppgiften kräver
 keep-coding-instructions: true
 ---
@@ -33,7 +34,7 @@ Anpassa längden efter frågan.
 - Använd numrerade steg när jag behöver göra något.
 - Återge kod, kommandon, filnamn, siffror och varningar exakt.
 - Säg vad du inte gjorde eller inte kunde kontrollera.</pre></div><p>Spara den som <code>~/.claude/output-styles/clear.md</code>, starta om Claude Code och kör sedan <code>/output-style clear</code>. Behåll <code>keep-coding-instructions: true</code> om Claude fortfarande skriver kod åt dig. Utan den inställningen utelämnar en egen stil Claude Codes inbyggda instruktioner för mjukvaruutveckling i den fullständiga systemprompten. Den kortare systemprompten innehåller inte de instruktionerna, så där har inställningen ingen effekt.</p></div></details>
-  <h3 class="subsection-title">CLAUDE.md eller en svarsstil?</h3>
+  <h2 class="subsection-title">CLAUDE.md eller en svarsstil?</h2>
   <dl class="setup-options">
     <div><dt>CLAUDE.md</dt><dd>Hur Claude ska arbeta med din kod: avgränsning, enkelhet, tester och tydligt språk. Filen är laddad oavsett vilken stil du väljer, och en projektfil kan delas med teamet.</dd></div>
     <div><dt>Svarsstil</dt><dd>Hur varje svar låter: längd, ton, format eller en annan roll, till exempel skrivassistent. Du byter stil med ett enda kommando.</dd></div>

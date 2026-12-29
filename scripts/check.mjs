@@ -14,8 +14,20 @@ const stripImports=code=>code.replace(/^import[^\n]+\n/gm,'');
 class MemoryStorage{constructor(){this.items=new Map();}getItem(k){return this.items.has(k)?this.items.get(k):null;}setItem(k,v){this.items.set(k,String(v));}removeItem(k){this.items.delete(k);}}
 const storageFor=storage=>key=>draftStore(key,()=>{if(!storage)throw new Error('SecurityError: storage blocked');return storage;});
 
-const tasks=['custom','compare','website','review','debug','code','architecture','research','paper','summary','procedure','writing','motion'];
-const formats=['text','plaintext','steps','code','table','checklist','diagram','interactive','animation'];
+// The combinations come from the text tables; the pages must offer the same tasks and formats, so new ones are covered automatically.
+const tasks=Object.keys(en.prompt.task),formats=Object.keys(en.prompt.answer);
+// The same option lists back the form tests, so restoring a draft is checked against what the pages really offer.
+const creatorOptions={};
+for(const lang of Object.keys(tables)){
+ const page=`content/${lang==='en'?'':lang+'/'}guide.html`,html=await readFile(new URL('../'+page,import.meta.url),'utf8'),optionsOf=id=>[...html.match(new RegExp(`<select id="${id}"[^>]*>([\\s\\S]*?)</select>`))[1].matchAll(/<option value="([^"]*)"/g)].map(match=>match[1]);
+ assert.deepEqual(optionsOf('task').sort(),[...tasks].sort(),`${page} offers every task`);
+ assert.deepEqual(optionsOf('format').sort(),[...formats].sort(),`${page} offers every format`);
+ assert.deepEqual(optionsOf('answer-language'),['',...Object.keys(tables)],`${page} offers the interface language first, then English, Polish, and Swedish`);
+ assert.deepEqual(optionsOf('answer-length'),['short','balanced','detailed'],`${page} offers three answer lengths`);
+ assert.match(html,/<option value="balanced" selected>/,`${page} starts with a balanced length`);
+ creatorOptions[lang]=Object.fromEntries(['task','format','answer-language','answer-length','code-ownership'].map(id=>[id,optionsOf(id).map(value=>({value}))]));
+}
+assert.deepEqual(Object.keys(defaultFormats).sort(),[...tasks].sort(),'Every task has a default format.');
 const brief='Explain why our payment retry can duplicate a charge after a timeout.';
 const source='  const response = await charge();\n\t// preserve whitespace, API names, and punctuation\n';
 const comparison={subjectA:'https://cedar.example',subjectB:'Flint',criteria:'Accuracy; constraints; cost'};
@@ -63,6 +75,96 @@ assert.equal(defaultFormats.website,'text');
 assert.ok(buildTechnicalPrompt({brief,format:'plaintext'}).includes('no Markdown'),'Plain text asks for no Markdown.');
 assert.ok(buildTechnicalPrompt({brief,format:'interactive'}).includes('Every control must change a visible result'),'Interactive tools have no decorative controls.');
 
+// Checklists follow the task's intent. Only a summary forbids actions the source does not state; elsewhere that rule would
+// contradict guidance that asks for fixes, checks, or next steps. Recommendations are always labelled, never credited to a source.
+const checklistRules={
+ en:{sourceOnly:/Add no actions the source does not state/,
+  summary:[/only actions the source states/,/facts and open questions as plain text/,/If it states none, say so/],
+  website:[/issues you observed/,/highest priority first/,/impact/,/proposed fix/,/verify/,/as yours/],
+  review:[/location/,/trigger/,/impact/,/verify/,/as yours/],
+  debug:[/evidence apart from hypotheses/,/diagnostic checks/,/fixes last/],
+  research:[/sourced findings/,/citations/,/suggested next steps/,/as yours, not as something a source says/],
+  other:[/concrete, checkable items/,/may add recommendations/,/as yours, not as something a source says/]},
+ pl:{sourceOnly:/Nie dodawaj czynności, których źródło nie wymienia/,
+  summary:[/tylko czynności, które źródło wprost wymienia/,/Fakty i otwarte pytania zapisz zwykłym tekstem/,/Jeśli żadnych nie wymienia, napisz to/],
+  website:[/zaobserwowanych problemów/,/od najwyższego priorytetu/,/wpływ/,/proponowaną poprawkę/,/sprawdzić/,/pochodzą od ciebie/],
+  review:[/miejsce/,/wywołuje/,/skutki/,/sprawdzić/,/pochodzą od ciebie/],
+  debug:[/Oddziel dowody od hipotez/,/diagnostyczn/,/poprawki podaj na końcu/],
+  research:[/ustalenia ze źródeł/,/odwołaniami/,/proponowanych dalszych kroków/,/pochodzą od ciebie, a nie ze źródła/],
+  other:[/konkretnymi punktami/,/Możesz dodać zalecenia/,/pochodzą od ciebie, a nie ze źródła/]},
+ sv:{sourceOnly:/Lägg inte till åtgärder som källan inte nämner/,
+  summary:[/bara med åtgärder som källan uttryckligen anger/,/fakta och öppna frågor som vanlig text/,/Om den inte anger några, säg det/],
+  website:[/problem du har sett/,/högst prioritet först/,/påverkan/,/föreslagen lösning/,/verifieras/,/som dina egna/],
+  review:[/platsen/,/utlöser/,/påverkan/,/verifieras/,/som dina egna/],
+  debug:[/isär belägg och hypoteser/,/diagnostiska kontroller/,/lösningar sist/],
+  research:[/resultat från källor/,/källhänvisningar/,/föreslagna nästa steg/,/som dina egna, inte som något en källa säger/],
+  other:[/konkreta punkter/,/får lägga till rekommendationer/,/som dina egna, inte som något en källa säger/]}
+};
+for(const [lang,{sourceOnly,...rules}] of Object.entries(checklistRules))for(const task of tasks){
+ const prompt=buildTechnicalPrompt({brief,task,format:'checklist',source,...comparison,lang});
+ assert.equal(sourceOnly.test(prompt),task==='summary',`${lang}/${task} checklist: only a summary is limited to actions in the source`);
+ for(const rule of rules[task]??rules.other)assert.match(prompt,rule,`${lang}/${task} checklist`);
+ assert.equal(rules.other[1].test(prompt),!Object.hasOwn(rules,task),`${lang}/${task}: the neutral checklist is used only where no specific one exists`);
+ assert.ok(prompt.endsWith(source),`${lang}/${task}: the source stays last and exact`);
+}
+for(const [lang,table] of Object.entries(tables)){
+ for(const format of formats.filter(format=>format!=='checklist'))assert.ok(!checklistRules[lang].sourceOnly.test(buildTechnicalPrompt({brief,task:'summary',format,lang})),`${lang}/summary/${format} gets no checklist rule`);
+ assert.ok(buildTechnicalPrompt({brief,task:'compare',format:'table',...comparison,lang}).includes(table.prompt.compareTable),`${lang}: comparisons keep their own table`);
+}
+// A website review no longer assumes that the visitor described a journey.
+const journey={en:[/following the user journey I describe/,/If I give none, state a reasonable assumed path/,/or ask one focused question if the answer would materially change the review/],pl:[/ścieżkę użytkownika, którą opisuję/,/Jeśli jej nie podaję, przyjmij rozsądną i napisz, jaka jest/,/albo zadaj jedno konkretne pytanie, jeśli odpowiedź istotnie zmieniłaby ocenę/],sv:[/följ den användarresa jag beskriver/,/Om jag inte beskriver någon, anta en rimlig väg och säg vilken/,/eller ställ en enda riktad fråga om svaret skulle ändra granskningen väsentligt/]};
+for(const [lang,[assumed,fallback,question]] of Object.entries(journey)){
+ const prompt=buildTechnicalPrompt({brief:'Review https://example.org.',task:'website',lang});
+ assert.doesNotMatch(prompt,assumed);assert.match(prompt,fallback);assert.match(prompt,question);
+}
+console.log(`PASS: checklists for all ${tasks.length} tasks follow the task's intent in three languages; only summaries are limited to actions in the source, and website reviews do not assume a described journey.`);
+
+// Answer language: the whole prompt uses the chosen language and asks for the answer in it; what the visitor typed never changes.
+const answerIn={en:/^Answer in English unless my task says otherwise\.$/m,pl:/^Odpowiedz po polsku, chyba że w zadaniu proszę o inny język\.$/m,sv:/^Svara på svenska om inte min uppgift anger något annat\.$/m};
+const mixed={brief:'Porównaj "Płatności" & <b>API</b>.\n  Behåll raden.',source:'\tconst x = "zażółć";  \n> "Quoted, åäö"\n\n',subjectA:'Zażółć 2.0',subjectB:'Ångström <beta>',criteria:'Koszt; ease of use;\nsäkerhet'};
+for(const lang of Object.keys(tables))for(const answerLanguage of ['',...Object.keys(tables)])for(const task of tasks)for(const format of formats){
+ const effective=answerLanguage||lang,prompt=buildTechnicalPrompt({...mixed,task,format,lang,answerLanguage}),label=`${lang} interface, ${effective} answer, ${task}/${format}`;
+ assert.equal(prompt,buildTechnicalPrompt({...mixed,task,format,lang:effective}),`${label}: the interface language leaves no trace in the prompt`);
+ assert.ok(prompt.startsWith(`${tables[effective].prompt.myTask}\n${mixed.brief}\n\n`)&&prompt.endsWith(`${tables[effective].prompt.sourceMaterial}\n${mixed.source}`),`${label}: task and source are exact`);
+ if(task==='compare')for(const value of [`A: ${mixed.subjectA}\n`,`B: ${mixed.subjectB}\n`,`\n${mixed.criteria}\n`])assert.ok(prompt.includes(value),`${label}: comparison details are exact`);
+ for(const [other,rule] of Object.entries(answerIn))assert.equal(rule.test(prompt),other===effective,`${label}: asks for an answer in ${effective} only`);
+}
+for(const unknown of ['de','constructor','__proto__',null,7])assert.equal(buildTechnicalPrompt({brief,lang:'pl',answerLanguage:unknown}),buildTechnicalPrompt({brief,lang:'pl'}),`An unknown answer language (${unknown}) falls back to the interface language.`);
+// Answer length: balanced adds nothing. Short keeps what makes an answer safe to use. Neither asks for prose around code or HTML.
+const lengthRules={
+ en:{short:[/evidence, safety details, and verification/],detailed:[/rationale/,/examples/,/caveats/],fileShort:[/error handling, safety details, and verification/],fileDetailed:[/inside the code or file/,/no prose around it/]},
+ pl:{short:[/dowody, informacje o bezpieczeństwie i sposób sprawdzenia/],detailed:[/uzasadnienie/,/przykłady/,/zastrzeżenia/],fileShort:[/obsługę błędów, informacje o bezpieczeństwie i sposób sprawdzenia/],fileDetailed:[/w samym kodzie lub pliku/,/Nie dodawaj wokół niego tekstu/]},
+ sv:{short:[/belägg, säkerhetsinformation och uppgifter om hur resultatet verifieras/],detailed:[/motivering/,/exempel/,/förbehåll/],fileShort:[/felhantering, säkerhetsinformation och uppgifter om hur resultatet verifieras/],fileDetailed:[/i själva koden eller filen/,/Skriv ingen text runt omkring/]}
+};
+const fileFormats=['code','interactive','animation'];
+// Detailed must not make a summary go beyond its source, or put rationale and labels into text meant for publishing.
+const detailedRules={
+ en:{summary:[/more of what the source says/,/Add none of your own/],writing:[/with the facts I give/,/leave your own reasoning and labels out of the text/],added:/add the rationale|comments that explain why|label anything/},
+ pl:{summary:[/więcej z tego, co mówi źródło/,/Nie dodawaj własnych/],writing:[/korzystając z faktów, które podaję/,/nie dopisuj w tekście własnych uzasadnień ani komentarzy/],added:/dodaj uzasadnienie|komentarze wyjaśniające powody|zaznacz, że wszystko/},
+ sv:{summary:[/mer av det källan säger/,/Lägg inte till egna/],writing:[/med de fakta jag ger/,/lämna dina egna resonemang och etiketter utanför texten/],added:/lägg till motivering|kommentarer som förklarar varför|märk allt/}
+};
+for(const [lang,{added,...rules}] of Object.entries(detailedRules))for(const task of tasks)for(const format of formats){
+ const prompt=buildTechnicalPrompt({brief,task,format,source,...comparison,lang,length:'detailed'});
+ assert.equal(added.test(prompt),!Object.hasOwn(rules,task),`${lang}/${task}/${format}: Detailed asks for added rationale only where it fits the task`);
+ for(const rule of rules[task]??[])assert.match(prompt,rule,`${lang}/${task}/${format} detailed`);
+}
+for(const [lang,rules] of Object.entries(lengthRules)){
+ const {length,lengthFile,detailedFor}=tables[lang].prompt,lines=[length,lengthFile,detailedFor].flatMap(group=>Object.values(group));
+ for(const line of lines)assert.doesNotMatch(line,/\d/,`${lang}: no word limits`);
+ for(const task of tasks)for(const format of formats){
+  const base={brief,task,format,source,...comparison,lang},balanced=buildTechnicalPrompt(base),file=fileFormats.includes(format);
+  assert.equal(buildTechnicalPrompt({...base,length:'balanced'}),balanced);assert.ok(!lines.some(line=>balanced.includes(line)),`${lang}/${task}/${format}: balanced adds nothing`);
+  for(const choice of ['short','detailed']){
+   const prompt=buildTechnicalPrompt({...base,length:choice}),own=choice==='detailed'?detailedFor[task]:undefined,line=own??(file?lengthFile:length)[choice];
+   assert.equal(prompt.replace(`\n${line}`,''),balanced,`${lang}/${task}/${format}: ${choice} adds one line and keeps the format, guidance, and source`);
+   if(!own)for(const rule of rules[file?`file${choice[0].toUpperCase()}${choice.slice(1)}`:choice])assert.match(prompt,rule,`${lang}/${task}/${format} ${choice}`);
+   if(task==='summary'&&format==='checklist')assert.match(prompt,checklistRules[lang].sourceOnly,'Length never lifts the summary rule.');
+  }
+ }
+ for(const unknown of ['','huge','constructor','__proto__',null])assert.equal(buildTechnicalPrompt({brief,lang,length:unknown}),buildTechnicalPrompt({brief,lang}),`An unknown length (${unknown}) counts as balanced.`);
+}
+console.log(`PASS: every task and format in ${Object.keys(tables).length} interface × ${Object.keys(tables).length+1} answer-language settings with exact input, one language per prompt, and an explicit answer-language request; short and detailed add one line that suits the format, balanced adds none.`);
+
 class Element{
  constructor(value=''){this.value=value;this.defaultValue=value;this.textContent='';this.innerHTML='';this.attrs={};this.dataset={};this.style={setProperty(key,value){this[key]=value;}};this.listeners={};this.disabled=false;this.width=600;this.height=475;this.classList={toggle(){},add(){},remove(){}};this.children=[];}
  addEventListener(event,fn){(this.listeners[event]??=[]).push(fn);}
@@ -83,7 +185,8 @@ function environment(values={},motion=true){
 }
 const guideCode=stripImports(await readFile(new URL('../assets/guide.js',import.meta.url),'utf8'));
 function runGuide(storage,lang='en'){
- const e=environment({task:'custom',format:'text','task-brief':'','source-material':'','compare-a':'','compare-b':'','compare-criteria':comparison.criteria});
+ const e=environment({task:'custom',format:'text','task-brief':'','source-material':'','compare-a':'','compare-b':'','compare-criteria':comparison.criteria,'answer-language':'','answer-length':'balanced'});
+ for(const [id,options] of Object.entries(creatorOptions[lang]))e.get(id).options=options;
  Object.assign(e.context,{buildTechnicalPrompt,validatePrompt,defaultFormats,restoreValue,draftStore:storageFor(storage),text:tables[lang],language:lang});
  vm.runInContext(guideCode,e.context);return e;
 }
@@ -123,9 +226,53 @@ assert.ok(guide.get('technical-prompt').textContent.includes('equations'));
 guide.get('task').value='research';guide.get('task').emit('change');
 assert.ok(!guide.get('technical-prompt').textContent.includes('equations'));
 guide.get('task').value='writing';guide.get('task').emit('change');
-assert.equal(guide.get('task-help').textContent,en.creator.helpWriting,'Website or slide text asks for readers and placement.');
-guide.get('task').value='custom';guide.get('task').emit('change');assert.equal(guide.get('task-help').textContent,en.creator.help);
+assert.equal(guide.get('task-help').textContent,en.creator.help.writing,'Website or slide text asks for readers and placement.');
+guide.get('task').value='custom';guide.get('task').emit('change');assert.equal(guide.get('task-help').textContent,en.creator.help.custom);
 
+
+// Hints: every task has its own, in the interface language, and an unchanged hint is not rewritten while the visitor types.
+for(const [lang,table] of Object.entries(tables)){
+ assert.deepEqual(Object.keys(table.creator.help).sort(),[...tasks].sort(),`${lang}: a hint for every task`);
+ const hinted=runGuide(new MemoryStorage(),lang),help=hinted.get('task-help');
+ for(const task of tasks){hinted.get('task').value=task;hinted.get('task').emit('change');assert.equal(help.textContent,table.creator.help[task],`${lang}/${task} hint`);}
+ let writes=0,current=help.textContent;Object.defineProperty(help,'textContent',{get:()=>current,set(value){writes++;current=value;}});
+ hinted.get('task-brief').value='a';hinted.get('task-brief').emit('input');hinted.get('task-brief').value='ab';hinted.get('task-brief').emit('input');
+ assert.equal(writes,0,`${lang}: typing does not rewrite the hint`);
+ hinted.get('task').value='website';hinted.get('task').emit('change');assert.equal(writes,1);
+ assert.equal(hinted.get('prompt-state').textContent,table.creator.readyWebsite,`${lang}: a website review says what Krakem cannot check`);
+ for(const task of ['summary','paper']){hinted.get('task').value=task;hinted.get('task').emit('change');assert.equal(hinted.get('prompt-state').textContent,table.creator.readyDocument,`${lang}/${task}: the document can also be attached later`);}
+}
+for(const [lang,words] of Object.entries({en:[/URL/,/who it is for/,/achieve/,/path/],pl:[/URL/,/odbiorców/,/osiągnąć/,/ścieżką/],sv:[/URL/,/vem den är till för/,/uppnå/,/väg/]}))for(const word of words)assert.match(tables[lang].creator.help.website,word,`${lang}: the website hint asks for the site, audience, goal, and path`);
+// Answer language and length: the interface keeps its own language, both settings follow the draft, and clearing restores the defaults.
+const settingsTab=new MemoryStorage(),polishUi=runGuide(settingsTab,'pl');
+polishUi.get('answer-language').value='en';polishUi.get('answer-language').emit('change');
+assert.ok(settingsTab.getItem('krakem-creator-draft'),'A setting alone counts as a draft.');
+assert.equal(polishUi.get('technical-prompt').textContent,pl.creator.empty);assert.equal(polishUi.get('technical-prompt').lang,'pl','The empty preview is in the interface language.');
+polishUi.get('task-brief').value=mixed.brief;polishUi.get('task-brief').emit('input');
+polishUi.get('answer-length').value='short';polishUi.get('answer-length').emit('change');
+const expectedEnglish=buildTechnicalPrompt({brief:mixed.brief,lang:'en',length:'short'});
+assert.equal(polishUi.get('technical-prompt').textContent,expectedEnglish,'A Polish interface can write an English prompt.');assert.equal(polishUi.get('technical-prompt').lang,'en','The preview is marked with the answer language.');
+assert.equal(polishUi.get('prompt-state').textContent,pl.creator.ready);assert.equal(polishUi.get('task-help').textContent,pl.creator.help.custom,'Hints and messages stay Polish.');
+polishUi.get('task').value='compare';polishUi.get('task').emit('change');
+assert.equal(polishUi.get('prompt-issues').children[0].children[0].textContent,pl.prompt.issues.subjectA,'Validation stays Polish.');
+polishUi.get('task').value='custom';polishUi.get('task').emit('change');
+const swedishReload=runGuide(settingsTab,'sv');
+assert.equal(swedishReload.get('answer-language').value,'en');assert.equal(swedishReload.get('answer-length').value,'short');
+assert.equal(swedishReload.get('technical-prompt').textContent,expectedEnglish,'An explicit answer language survives a change of interface language.');assert.equal(swedishReload.get('prompt-state').textContent,sv.creator.ready);
+swedishReload.get('answer-language').value='pl';swedishReload.get('answer-language').emit('change');
+assert.equal(swedishReload.get('technical-prompt').textContent,buildTechnicalPrompt({brief:mixed.brief,lang:'pl',length:'short'}),'A Swedish interface can write a Polish prompt.');
+swedishReload.get('clear-creator-draft').emit('click');
+assert.equal(swedishReload.get('answer-language').value,'');assert.equal(swedishReload.get('answer-length').value,'balanced');assert.equal(settingsTab.getItem('krakem-creator-draft'),null);
+const followTab=new MemoryStorage(),followed=runGuide(followTab,'en');followed.get('task-brief').value=brief;followed.get('task-brief').emit('input');
+assert.equal(runGuide(followTab,'sv').get('technical-prompt').textContent,buildTechnicalPrompt({brief,lang:'sv'}),'"Same as interface" follows a change of interface language.');
+for(const [name,draft] of [['a draft saved before these settings',{task:'review',format:'text',brief}],['invalid saved settings',{task:'review',format:'text',brief,answerLanguage:'de',length:'huge'}],['saved settings of the wrong type',{task:'review',format:'text',brief,answerLanguage:7,length:null}]]){
+ const old=new MemoryStorage();old.setItem('krakem-creator-draft',JSON.stringify(draft));const restored=runGuide(old,'sv');
+ assert.equal(restored.get('task').value,'review',name);assert.equal(restored.get('answer-language').value,'',name);assert.equal(restored.get('answer-length').value,'balanced',name);
+ assert.equal(restored.get('technical-prompt').textContent,buildTechnicalPrompt({brief,task:'review',lang:'sv'}),`${name} restores with the defaults`);
+}
+const blockedSettings=runGuide(null,'pl');blockedSettings.get('task-brief').value=brief;blockedSettings.get('answer-language').value='sv';blockedSettings.get('answer-length').value='detailed';blockedSettings.get('answer-length').emit('change');
+assert.equal(blockedSettings.get('technical-prompt').textContent,buildTechnicalPrompt({brief,lang:'sv',length:'detailed'}),'Both settings work without storage.');
+console.log('PASS: a localized hint for every task that typing does not rewrite, honest readiness messages, and answer language and length that restore, follow the interface, ignore invalid or missing saved values, reset, and work without storage.');
 
 // Creator drafts: survive a reload in the same tab, keep comparison validation, and clear completely.
 const summaryTab=runGuide(new MemoryStorage());
@@ -591,6 +738,31 @@ for(const lang of ['pl','sv']){
  assert.equal(localHuman.get('writing-prompt').textContent,tables[lang].humanize.empty,`The ${lang} Humanize page starts with ${lang} text`);
  assert.equal(localHuman.get('writing-language').value,lang,`The ${lang} Humanize page writes the brief in ${lang} by default`);
 }
+// Accessible names and structure on every page: no skipped heading level, visible numbers inside spoken names, grouped buttons,
+// decorative glyphs left out of names, hints tied to their fields, and the privacy note beside Copy.
+const variation={en:'Show variation',pl:'Pokaż wariant',sv:'Visa variant'};
+const privacy={en:[/in your browser/,/never sends it anywhere/,/AI service/],pl:[/w Twojej przeglądarce/,/nigdzie go nie wysyła|nigdzie ich nie wysyła/,/narzędzia AI/],sv:[/i din webbläsare/,/skickar (?:den|det) aldrig någonstans/,/AI-tjänst/]};
+for(const lang of languagesInOrder)for(const [path,key] of sitePaths){
+ const file=pageFile(lang,path),html=await readFile(new URL('../dist/'+file,import.meta.url),'utf8');
+ const levels=[...html.matchAll(/<h([1-6])[\s>]/g)].map(match=>+match[1]);
+ levels.forEach((level,i)=>assert.ok(level<=(levels[i-1]??0)+1,`${file}: heading ${i+1} jumps from h${levels[i-1]} to h${level}`));
+ for(const [tag] of html.matchAll(/<(?:div|pre)\b[^>]*\saria-label="[^>]*>/g))assert.match(tag,/ role="(?:group|region)"/,`${file}: a name needs a role: ${tag}`);
+ for(const [,content] of html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g))assert.doesNotMatch(content.replace(/<span[^>]*aria-hidden="true"[^>]*>[^<]*<\/span>/g,''),/[⧉✳ⅡⅠ]/,`${file}: decorative glyphs are hidden from button names`);
+ if(key==='guide'){
+  const names=[...html.matchAll(/<button type="button" data-figure="\d"[^>]*aria-label="([^"]+)">(\d+)<\/button>/g)];
+  assert.deepEqual(names.map(([,name])=>name),['01','02','03','04','05','06','07'].map(number=>`${variation[lang]} ${number}`),`${file}: spoken names contain the visible numbers`);
+  assert.ok(names.every(([,name,visible])=>name.includes(visible)));
+  assert.match(html,/<textarea id="task-brief"[^>]*aria-describedby="task-help"/);assert.match(html,/<select id="task" aria-describedby="task-help">/,`${file}: the hint is read with the task menu that changes it`);
+  assert.ok(html.includes(`<p id="task-help" class="field-help">${tables[lang].creator.help.custom}</p>`),`${file}: the first hint matches the script`);
+  assert.doesNotMatch(html.match(/<p id="task-help"[^>]*>/)[0],/role=|aria-live/,'The hint is not announced while typing.');
+ }
+ if(['guide','humanize'].includes(key)){
+  const note=html.match(/<div class="prompt-toolbar">[\s\S]*?<\/div>\s*<p class="fine-print privacy-note">([^<]+)<\/p>/)?.[1];
+  assert.ok(note,`${file}: the privacy note follows Copy`);for(const part of privacy[lang])assert.match(note,part,file);
+  assert.ok(html.includes(`-draft-note">${tables[lang].drafts.kept}</p>`),`${file}: the draft note keeps the draft lifetime`);
+ }
+}
+console.log('PASS: heading order, named groups and regions, "01" to "07" in spoken names, hidden decorative glyphs, associated hints, and the privacy note beside Copy on all 15 pages.');
 const polishForm=count=>pl.creator.detailsLeft(count).replace(String(count),'N');
 assert.ok(polishForm(21)===polishForm(25)&&polishForm(22)===polishForm(3)&&polishForm(12)===polishForm(25)&&polishForm(1)!==polishForm(25)&&polishForm(3)!==polishForm(25),'Polish plurals: 1 szczegół, 2–4 and 22–24 szczegóły, 5–21 szczegółów.');
 console.log('PASS: language detection (regional variants, preference order, English fallback), saved manual choice first, detected language never saved, blocked storage, redirect before drawing with internal links kept, switcher and lang attribute on all 15 pages, matching Polish and Swedish markup, translated text, prompts, and messages.');

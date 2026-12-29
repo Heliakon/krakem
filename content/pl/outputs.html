@@ -5,6 +5,7 @@
   </div>
 </section>
 <section class="wrap section-pad" id="output-styles">
+  <h2 class="visually-hidden">Wybierz styl</h2>
   <dl class="setup-options style-list">
     <div><dt>Concise</dt><dd><strong>Gdy odpowiedzi są za długie.</strong> Zaczyna od wyniku i pomija wstępy, komentowanie bieżących działań i podsumowania. Błędy, ostrzeżenia i wszystko, o co zapytasz, podaje w całości.</dd></div>
     <div><dt>Explanatory</dt><dd><strong>Gdy chcesz wiedzieć dlaczego.</strong> Dodaje krótkie notatki <em>Insight</em> o wyborach, których dokonał Claude. Przydaje się przy poznawaniu kodu.</dd></div>
@@ -17,9 +18,9 @@
     <li><span aria-hidden="true">2</span><div><h3>Aplikacja desktopowa</h3><p>Dodaj <code>"outputStyle": "Explanatory"</code> do <code>.claude/settings.local.json</code> lub, dla wszystkich projektów, do <code>~/.claude/settings.json</code>. W tych plikach wielkość liter w nazwie ma znaczenie.</p></div></li>
     <li><span aria-hidden="true">3</span><div><h3>Używaj</h3><p>Styl zacznie działać od następnej wiadomości. Aby wrócić, wybierz <code>default</code>.</p></div></li>
   </ol>
-  <h3 class="subsection-title">Własny styl</h3>
+  <h2 class="subsection-title">Własny styl</h2>
   <p class="setup-note">Zapisz plik Markdown w <code>~/.claude/output-styles/</code>, aby działał we wszystkich projektach, albo w <code>.claude/output-styles/</code> dla jednego projektu. Nazwa pliku staje się nazwą stylu. Plik może napisać za Ciebie Claude Code – przejrzyj go przed użyciem. Po utworzeniu lub edycji stylu uruchom Claude Code ponownie.</p>
-  <details class="setup-details" id="style-example"><summary>Przykład: styl zrównoważony</summary><div><div class="snippet"><div class="prompt-toolbar"><span class="eyebrow">clear.md</span><button class="copy-button" type="button" data-copy="clear-style">Skopiuj styl ⧉</button></div><pre id="clear-style" tabindex="0" aria-label="Przykładowy plik stylu odpowiedzi">---
+  <details class="setup-details" id="style-example"><summary>Przykład: styl zrównoważony</summary><div><div class="snippet"><div class="prompt-toolbar"><span class="eyebrow">clear.md</span><button class="copy-button" type="button" data-copy="clear-style"><span>Skopiuj styl <span aria-hidden="true">⧉</span></span></button></div><pre id="clear-style" tabindex="0" role="region" aria-label="Przykładowy plik stylu odpowiedzi">---
 description: Najpierw odpowiedź, potem tyle szczegółów, ile wymaga zadanie
 keep-coding-instructions: true
 ---
@@ -33,7 +34,7 @@ Dopasuj długość do pytania.
 - Gdy mam coś zrobić, podawaj ponumerowane kroki.
 - Nie zmieniaj kodu, poleceń, nazw plików, liczb ani ostrzeżeń.
 - Napisz, czego nie udało się zrobić ani sprawdzić.</pre></div><p>Zapisz go jako <code>~/.claude/output-styles/clear.md</code>, uruchom ponownie Claude Code, a potem wpisz <code>/output-style clear</code>. Jeśli Claude nadal pisze dla Ciebie kod, zostaw <code>keep-coding-instructions: true</code>. Bez tego ustawienia własny styl pomija wbudowane instrukcje inżynierii oprogramowania Claude Code w pełnym prompcie systemowym. Krótszy prompt systemowy ich nie zawiera, więc tam to ustawienie nic nie zmienia.</p></div></details>
-  <h3 class="subsection-title">CLAUDE.md czy styl odpowiedzi?</h3>
+  <h2 class="subsection-title">CLAUDE.md czy styl odpowiedzi?</h2>
   <dl class="setup-options">
     <div><dt>CLAUDE.md</dt><dd>Jak Claude ma pracować z Twoim kodem: zakres, prostota, testy i jasny język. Jest wczytywany bez względu na wybrany styl, a plik projektu możesz udostępnić zespołowi.</dd></div>
     <div><dt>Styl odpowiedzi</dt><dd>Jak brzmi każda odpowiedź: długość, ton, format albo inna rola, na przykład asystenta pisania. Zmieniasz go jednym poleceniem.</dd></div>
